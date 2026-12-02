@@ -2,6 +2,7 @@ package meta
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -108,6 +109,44 @@ func TestRateLimitRuleHelpers(t *testing.T) {
 	}
 	if base.Paths != nil || cred.Paths != nil {
 		t.Fatal("ForPaths must not leak into earlier copies")
+	}
+}
+
+func TestRateLimitRuleForMethods(t *testing.T) {
+	base := NewRateLimitRule("algo-orders", 5, time.Second)
+	if base.Methods != nil {
+		t.Fatalf("Expected zero-valued Methods, got %v", base.Methods)
+	}
+
+	// Lowercase and padded input is normalized; blanks and duplicates drop.
+	r := base.ForPaths("/v1/algo/order").ForMethods(" get ", "DELETE", "", "get")
+	if len(r.Methods) != 2 || r.Methods[0] != "GET" || r.Methods[1] != "DELETE" {
+		t.Fatalf("Unexpected methods: %v", r.Methods)
+	}
+
+	if base.Methods != nil {
+		t.Fatal("ForMethods must not leak into the base copy")
+	}
+
+	data, err := json.Marshal(r)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	want := `{"id":"algo-orders","limit":5,"windowMs":1000,"paths":["/v1/algo/order"],"methods":["GET","DELETE"]}`
+	if string(data) != want {
+		t.Fatalf("Expected %s, got %s", want, string(data))
+	}
+
+	// A rule without methods must not gain a "methods" key (older hosts and
+	// the wire contract rely on the field staying absent).
+	plain, err := json.Marshal(base)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if strings.Contains(string(plain), "methods") {
+		t.Fatalf("Empty methods must be omitted, got %s", string(plain))
 	}
 }
 

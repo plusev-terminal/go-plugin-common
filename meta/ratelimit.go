@@ -1,6 +1,10 @@
 package meta
 
-import "time"
+import (
+	"slices"
+	"strings"
+	"time"
+)
 
 // RateLimitScope selects how the host shares a rule's bucket between
 // callers. Mirrors the host's ratelimit.Scope; the JSON values are the wire
@@ -41,6 +45,7 @@ type RateLimitRule struct {
 	PerKeyEnabled bool           `json:"perKey,omitempty"`   // one bucket per request rate key (see requester/types.Request.RateKey)
 	CostWeighted  bool           `json:"weighted,omitempty"` // consume request Cost units instead of 1 (see requester/types.Request.Cost)
 	Paths         []string       `json:"paths,omitempty"`    // URL path prefixes the rule applies to; empty = all
+	Methods       []string       `json:"methods,omitempty"`  // HTTP methods the rule applies to (uppercase); empty = all
 }
 
 // NewRateLimitRule creates a rule allowing limit units per window, e.g.
@@ -91,6 +96,30 @@ func (r RateLimitRule) Weighted() RateLimitRule {
 // the prefixes; without it the rule applies to all paths of the host.
 func (r RateLimitRule) ForPaths(prefixes ...string) RateLimitRule {
 	r.Paths = append([]string(nil), prefixes...)
+	return r
+}
+
+// ForMethods narrows the rule to requests whose HTTP method is one of the
+// given methods (uppercased; blanks and duplicates dropped); without it the
+// rule applies to every method. It combines with ForPaths: a rule matches
+// when the path prefix matches and the method is allowed. Use it where one
+// path carries different per-method budgets, e.g. POST /v1/algo/order at
+// 1 req/s and GET /v1/algo/orders at 5 req/s.
+func (r RateLimitRule) ForMethods(methods ...string) RateLimitRule {
+	out := make([]string, 0, len(methods))
+
+	for _, m := range methods {
+		m = strings.ToUpper(strings.TrimSpace(m))
+		if m == "" {
+			continue
+		}
+
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+
+	r.Methods = out
 	return r
 }
 
