@@ -63,6 +63,28 @@ func TestCommandInfo_InvalidPriorityPassesThrough(t *testing.T) {
 	}
 }
 
+// An independent command carries the flag; one that is not stays off the wire.
+func TestCommandInfo_Independent(t *testing.T) {
+	data, err := json.Marshal(CommandInfo{Name: "createOrders", Independent: true})
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	want := `{"name":"createOrders","independent":true}`
+	if string(data) != want {
+		t.Fatalf("Expected %s, got %s", want, string(data))
+	}
+
+	data, err = json.Marshal(CommandInfo{Name: "createOrders"})
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if string(data) != `{"name":"createOrders"}` {
+		t.Fatalf("Expected no independent key, got %s", string(data))
+	}
+}
+
 func TestSortCommandInfosByName(t *testing.T) {
 	in := []CommandInfo{
 		{Name: "zeta", Priority: PriorityTrading},

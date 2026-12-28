@@ -18,6 +18,9 @@ type CommandRouter struct {
 	// verbatim and the host validates them (falling back to its canonical
 	// command-name table on unknown values).
 	priorities map[string]string
+	// independent lists the commands declared independent
+	// (m.CommandInfo.Independent): they keep no state with the others.
+	independent map[string]bool
 }
 
 // NewCommandRouter creates a new command router
@@ -48,15 +51,31 @@ func (r *CommandRouter) RegisterWithPriority(commandName string, handler Command
 	r.priorities[commandName] = priority
 }
 
-// CommandPriorities returns the declared command priorities sorted by
-// command name for deterministic meta output; nil when none are declared.
+// MarkIndependent declares that a registered command keeps no state with the
+// plugin's other commands (see m.CommandInfo.Independent). Only call it for
+// a command that works on a fresh instance.
+func (r *CommandRouter) MarkIndependent(commandName string) {
+	if r.independent == nil {
+		r.independent = make(map[string]bool)
+	}
+	r.independent[commandName] = true
+}
+
+// CommandPriorities returns the declared commands — each one's rate-limit
+// priority class and independence — sorted by command name for deterministic
+// meta output; nil when none are declared.
 func (r *CommandRouter) CommandPriorities() []m.CommandInfo {
-	if len(r.priorities) == 0 {
+	if len(r.priorities) == 0 && len(r.independent) == 0 {
 		return nil
 	}
-	infos := make([]m.CommandInfo, 0, len(r.priorities))
+	infos := make([]m.CommandInfo, 0, len(r.priorities)+len(r.independent))
 	for name, priority := range r.priorities {
-		infos = append(infos, m.CommandInfo{Name: name, Priority: priority})
+		infos = append(infos, m.CommandInfo{Name: name, Priority: priority, Independent: r.independent[name]})
+	}
+	for name := range r.independent {
+		if _, declared := r.priorities[name]; !declared {
+			infos = append(infos, m.CommandInfo{Name: name, Independent: true})
+		}
 	}
 	return m.SortCommandInfosByName(infos)
 }

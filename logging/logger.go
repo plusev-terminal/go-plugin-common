@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/extism/go-pdk"
-	utils "github.com/plusev-terminal/go-plugin-common/v2/wasmutils"
 )
 
 // Import the log_record host function
@@ -29,17 +28,10 @@ func NewLogger(pluginID string) *Logger {
 
 // NewLogRecord creates a new log record with the current timestamp
 func (l *Logger) NewLogRecord(eventType string) *PluginLogRecord {
-	now, err := utils.Now()
-	if err != nil {
-		// If we can't get time from host, use a zero time
-		// The host will override this anyway
-		now = time.Time{}
-	}
-
 	return &PluginLogRecord{
 		PluginID:  l.pluginID,
 		EventType: eventType,
-		Timestamp: now,
+		Timestamp: time.Now().UTC(),
 		Data:      make(map[string]any),
 	}
 }
