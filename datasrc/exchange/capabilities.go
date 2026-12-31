@@ -2,6 +2,7 @@ package exchange
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	acct "github.com/plusev-terminal/go-plugin-common/v2/datasrc/exchange/account"
@@ -52,6 +53,13 @@ type OrderCapabilities struct {
 	// that were already placed (no entry survives without its protection).
 	CancelGroupOnFailure bool `json:"cancelGroupOnFailure,omitempty"`
 
+	// AttachedProtection lists where the venue attaches a group's stop-loss and
+	// take-profit to the group's entry: the legs exist only for what the entry
+	// fills and go away with it. A protected spot entry needs it, because a
+	// spot order cannot be reduce-only — a stop placed on its own would sell
+	// coins the entry never bought.
+	AttachedProtection []AttachedProtection `json:"attachedProtection,omitempty"`
+
 	// ExtraKeys lists the venue-specific CreateOrderParams.Extra keys the
 	// plugin reads; any other Extra key is rejected.
 	ExtraKeys []string `json:"extraKeys,omitempty"`
@@ -88,6 +96,29 @@ func LegacyOrderCapabilities() *OrderCapabilities {
 		PositionSide:    true,
 		legacy:          true,
 	}
+}
+
+// AttachedProtection is one market type on which the venue attaches
+// protection, and the entry order types it can attach it to.
+type AttachedProtection struct {
+	AssetType  tt.AssetType     `json:"assetType"`
+	EntryTypes []acct.OrderType `json:"entryTypes"`
+}
+
+// SupportsAttachedProtection reports whether the venue attaches a stop-loss or
+// take-profit to an entry of type entry on a market of type a.
+func (c *OrderCapabilities) SupportsAttachedProtection(a tt.AssetType, entry acct.OrderType) bool {
+	if c == nil {
+		return false
+	}
+
+	for _, p := range c.AttachedProtection {
+		if p.AssetType == a && contains(p.EntryTypes, entry) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Legacy reports whether c is the implicit pre-v2.1.0 baseline.
@@ -174,6 +205,26 @@ func (c *OrderCapabilities) CheckAll(p CreateOrdersParams) error {
 	for i, o := range p.Orders {
 		if err := c.Check(o); err != nil {
 			return fmt.Errorf("orders[%d]: %w", i, err)
+		}
+	}
+
+	return c.checkProtectedSpotEntries(p.Orders)
+}
+
+// checkProtectedSpotEntries refuses a spot entry with stop or take-profit legs
+// in its group when the venue would not attach them.
+func (c *OrderCapabilities) checkProtectedSpotEntries(orders []CreateOrderParams) error {
+	for i, entry := range orders {
+		if entry.Market.AssetType != tt.AssetTypeSpot || entry.GroupID == "" || isConditionalType(entry.Type) {
+			continue
+		}
+
+		protected := slices.ContainsFunc(orders, func(o CreateOrderParams) bool {
+			return o.GroupID == entry.GroupID && isConditionalType(o.Type)
+		})
+
+		if protected && !c.SupportsAttachedProtection(entry.Market.AssetType, entry.Type) {
+			return fmt.Errorf("orders[%d]: this venue cannot attach a stop-loss or take-profit to a spot %s order", i, entry.Type)
 		}
 	}
 

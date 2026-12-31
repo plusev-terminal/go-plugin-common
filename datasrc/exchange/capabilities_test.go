@@ -123,3 +123,43 @@ func TestCapabilitiesJSONRoundTripDropsLegacyFlag(t *testing.T) {
 		t.Fatal("the legacy marker must never travel over the wire")
 	}
 }
+
+// A spot stop or take-profit that is not attached to its entry is an ordinary
+// sell order, so a protected spot entry needs the venue's declaration.
+func TestProtectedSpotEntryNeedsAttachedProtection(t *testing.T) {
+	spot := tt.Market{Symbol: "BTCUSDT", AssetType: tt.AssetTypeSpot}
+
+	group := func(entry acct.OrderType) CreateOrdersParams {
+		return CreateOrdersParams{Orders: []CreateOrderParams{
+			{Market: spot, Side: acct.OrderSideBuy, Type: entry, Quantity: "1", Price: "100", GroupID: "g"},
+			{Market: spot, Side: acct.OrderSideSell, Type: acct.OrderTypeStopMarket, Quantity: "1", TriggerPrice: "90", GroupID: "g"},
+		}}
+	}
+
+	caps := &OrderCapabilities{
+		AssetTypes: []tt.AssetType{tt.AssetTypeSpot},
+		OrderTypes: []acct.OrderType{acct.OrderTypeLimit, acct.OrderTypeMarket, acct.OrderTypeStopMarket},
+	}
+
+	if err := caps.CheckAll(group(acct.OrderTypeLimit)); err == nil {
+		t.Fatal("an undeclared protected spot entry must be rejected")
+	}
+
+	caps.AttachedProtection = []AttachedProtection{{AssetType: tt.AssetTypeSpot, EntryTypes: []acct.OrderType{acct.OrderTypeLimit}}}
+
+	if err := caps.CheckAll(group(acct.OrderTypeLimit)); err != nil {
+		t.Fatalf("declared entry type rejected: %v", err)
+	}
+
+	if err := caps.CheckAll(group(acct.OrderTypeMarket)); err == nil {
+		t.Fatal("an entry type outside the declaration must be rejected")
+	}
+
+	// Separate orders without a group, and a stop on its own, stay allowed.
+	ungrouped := group(acct.OrderTypeMarket)
+	ungrouped.Orders[0].GroupID, ungrouped.Orders[1].GroupID = "", ""
+
+	if err := caps.CheckAll(ungrouped); err != nil {
+		t.Fatalf("separate orders rejected: %v", err)
+	}
+}
