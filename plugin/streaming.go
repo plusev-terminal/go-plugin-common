@@ -46,6 +46,12 @@ func RegisterStreamHandler(handler StreamHandler) {
 
 //go:wasmexport handle_stream_message
 func handle_stream_message() int32 {
+	rc := handleStreamMessage()
+	yieldToRuntime()
+	return rc
+}
+
+func handleStreamMessage() int32 {
 	// Check if stream handler is registered
 	if registeredStreamHandler == nil {
 		pdk.OutputJSON(StreamMessageResponse{
@@ -85,6 +91,12 @@ func handle_stream_message() int32 {
 
 //go:wasmexport handle_connection_event
 func handle_connection_event() int32 {
+	rc := handleConnectionEvent()
+	yieldToRuntime()
+	return rc
+}
+
+func handleConnectionEvent() int32 {
 	// Check if stream handler is registered
 	if registeredStreamHandler == nil {
 		pdk.OutputJSON(StreamConnectionResponse{

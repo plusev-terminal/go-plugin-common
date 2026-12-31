@@ -155,7 +155,9 @@ func initialize() int32 {
 
 //go:wasmexport handle_command
 func handle_command() int32 {
-	return pluginRouter.HandleJSON()
+	rc := pluginRouter.HandleJSON()
+	yieldToRuntime()
+	return rc
 }
 
 //go:wasmexport shutdown
