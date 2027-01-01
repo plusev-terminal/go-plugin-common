@@ -601,6 +601,22 @@ func GetTradeHistoryParamsFromMap(data map[string]any) GetTradeHistoryParams {
 	return params
 }
 
+// GetRecentFillsParams contains parameters for the getRecentFills command.
+type GetRecentFillsParams struct {
+	Since *time.Time `json:"since,omitempty" mapstructure:"since"` // nil = the venue's default window
+	Limit int        `json:"limit,omitempty" mapstructure:"limit"` // the newest Limit fills; 0 = the plugin's default
+}
+
+func (p GetRecentFillsParams) Validate() error { return nil }
+
+// GetRecentFillsParamsFromMap extracts GetRecentFillsParams from a validated map.
+func GetRecentFillsParamsFromMap(data map[string]any) GetRecentFillsParams {
+	return GetRecentFillsParams{
+		Since: utils.ExtractTime("since", data),
+		Limit: utils.ExtractInt("limit", data),
+	}
+}
+
 // GetOrderHistoryParams contains parameters for the getOrderHistory command.
 // Used when an exchange doesn't expose a dedicated trade/fill endpoint — the plugin
 // returns order records that the host normalises into TradeRecords.

@@ -59,6 +59,10 @@ type Position struct {
 
 	Quantity string `json:"quantity,omitempty"`
 
+	// Hedged says the venue holds a long and a short of the symbol side by
+	// side: the row is then the position of its Side only.
+	Hedged bool `json:"hedged,omitempty"`
+
 	EntryPrice string `json:"entryPrice,omitempty"`
 	MarkPrice  string `json:"markPrice,omitempty"`
 

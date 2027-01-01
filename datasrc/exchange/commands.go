@@ -14,6 +14,12 @@ const (
 	CMD_OHLCV_STREAM   = "ohlcvStream"
 	CMD_GET_OHLCV      = "getOHLCV"
 
+	// Live account commands. accountStream opens a private stream whose
+	// messages are account.AccountEvent; getRecentFills reads the newest
+	// executions (account.FillsResponse) for live views.
+	CMD_ACCOUNT_STREAM   = "accountStream"
+	CMD_GET_RECENT_FILLS = "getRecentFills"
+
 	// Tax / history commands
 	CMD_GET_TRADE_HISTORY    = "getTradeHistory"
 	CMD_GET_ORDER_HISTORY    = "getOrderHistory"
@@ -34,6 +40,8 @@ func AllCommands() map[string]any {
 		"CMD_GET_TIMEFRAMES":       CMD_GET_TIMEFRAMES,
 		"CMD_OHLCV_STREAM":         CMD_OHLCV_STREAM,
 		"CMD_GET_OHLCV":            CMD_GET_OHLCV,
+		"CMD_ACCOUNT_STREAM":       CMD_ACCOUNT_STREAM,
+		"CMD_GET_RECENT_FILLS":     CMD_GET_RECENT_FILLS,
 		"CMD_GET_TRADE_HISTORY":    CMD_GET_TRADE_HISTORY,
 		"CMD_GET_ORDER_HISTORY":    CMD_GET_ORDER_HISTORY,
 		"CMD_GET_TRANSFER_HISTORY": CMD_GET_TRANSFER_HISTORY,

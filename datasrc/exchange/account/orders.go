@@ -97,6 +97,16 @@ const (
 	OrderStatusCompleted       OrderStatus = "completed"
 )
 
+// Done reports a status an order never leaves: it is no longer working.
+func (s OrderStatus) Done() bool {
+	switch s {
+	case OrderStatusFilled, OrderStatusCanceled, OrderStatusRejected, OrderStatusExpired, OrderStatusCompleted:
+		return true
+	}
+
+	return false
+}
+
 // TimeInForce is a normalized time-in-force policy.
 type TimeInForce string
 
